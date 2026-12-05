@@ -23,10 +23,15 @@ features of the 15 x 25 dB grid. The share is computed exactly as the challenge 
 - `predict.py`: per-window inference on `Test.csv` into the sample-submission order.
 - `make_fake_data.py`: stand-in data for smoke tests only.
 
+## Data
+Put the Zindi files in `data/` (git-ignored): `Test.csv`, `sample_submission.csv`, and
+`South_African_Real_Acoustics.zip` unzipped to `data/SA/`. The challenge data is for this
+competition only, so it is never committed.
+
 ## Run
 ```
 pip install -r requirements.txt
-python train.py --acoustics data/acoustics --out artifacts
+python train.py --acoustics data/SA/acoustics --out artifacts
 python predict.py --test data/Test.csv --sample data/sample_submission.csv --models artifacts --out submission.csv
 ```
 
