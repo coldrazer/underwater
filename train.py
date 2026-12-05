@@ -33,7 +33,7 @@ PARAMS = dict(
     verbose=-1, seed=SEED, deterministic=True, num_threads=0,
 )
 CLS_PARAMS = dict(PARAMS, objective="binary")
-N_ROUNDS = 1500
+N_ROUNDS = 6000
 
 
 def rmse(a, b):
@@ -65,6 +65,9 @@ def main():
     ap.add_argument("--mix-per-bg", type=int, default=3, help="synthetic mixes per background window")
     ap.add_argument("--folds", type=int, default=5)
     ap.add_argument("--no-ablations", action="store_true")
+    ap.add_argument("--drop-groups", default="lvl",
+                    help="comma-separated feature groups to leave out; absolute levels (lvl) hurt held-out stations")
+    ap.add_argument("--learning-rate", type=float, default=0.05)
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     t_start = time.time()
@@ -72,8 +75,11 @@ def main():
     bg = load_backgrounds(args.acoustics, stride=15, max_per_site=args.max_per_site, seed=SEED)
     print("background windows:", len(bg["W"]), bg["coverage"])
     X, y, groups, names = build(bg, args.mix_per_bg, SEED)
-    names = np.asarray(names)
-    print("training mixes:", X.shape)
+    PARAMS["learning_rate"] = CLS_PARAMS["learning_rate"] = args.learning_rate
+    drop = [g for g in args.drop_groups.split(",") if g]
+    keep = np.array([not any(n.startswith(g + "_") for g in drop) for n in names])
+    X, names = X[:, keep], np.asarray(names)[keep]
+    print("training mixes:", X.shape, "dropped groups:", drop)
 
     gkf = GroupKFold(n_splits=min(args.folds, len(np.unique(groups))))
     oof = np.zeros(len(y))

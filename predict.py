@@ -38,7 +38,9 @@ def main():
     ids, L = load_test(args.test)
     X, names = featurize(L)
     want = json.load(open(os.path.join(args.models, "features.json")))
-    assert names == want, "feature list changed since training"
+    idx = {n: i for i, n in enumerate(names)}
+    assert all(n in idx for n in want), "feature list changed since training"
+    X = X[:, [idx[n] for n in want]]
     share = np.clip(lgb.Booster(model_file=os.path.join(args.models, "share_model.txt")).predict(X), 0, 1)
     score = np.clip(lgb.Booster(model_file=os.path.join(args.models, "score_model.txt")).predict(X), 0, 1)
     pred = pd.DataFrame({"ID": ids, "share_added_vessel": share, "score_added_vessel": score})
