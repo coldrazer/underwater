@@ -18,7 +18,8 @@ features of the 15 x 25 dB grid. The share is computed exactly as the challenge 
   one-minute averaging).
 - `vnoise/mix.py`: builds labelled mixes; label error < 1e-7.
 - `vnoise/features.py`: 263 per-window features in groups (`lvl`, `rel`, `tmp`, `coh`, `spc`, `flr`, `qc`).
-  `flr_share_p*` is the background-floor residual baseline.
+  `flr_share_p*` is the background-floor residual baseline. `train.py` drops the absolute-level
+  group `lvl` by default (188 features kept): it helped in-site but hurt on held-out stations.
 - `train.py`: leave-sites-out CV, baselines, ablations, final models, `metrics.json`.
 - `predict.py`: per-window inference on `Test.csv` into the sample-submission order.
 - `make_fake_data.py`: stand-in data for smoke tests only.
@@ -27,6 +28,24 @@ features of the 15 x 25 dB grid. The share is computed exactly as the challenge 
 Put the Zindi files in `data/` (git-ignored): `Test.csv`, `sample_submission.csv`, and
 `South_African_Real_Acoustics.zip` unzipped to `data/SA/`. The challenge data is for this
 competition only, so it is never committed.
+
+## Results (v2, 8 of 10 stations, 4-fold leave-stations-out)
+Held-out RMSE of `share_added_vessel` (lower is better; score = 1 - RMSE):
+
+| Model | RMSE |
+|---|---|
+| Constant mean | 0.322 |
+| Background-floor residual (p10, linear) | 0.323 |
+| LightGBM (this repo) | **0.165** |
+
+Per held-out group: Saldanha 0.136, Riy Banks + Fish Hoek 0.152, Sea Point + Cape Recife +
+St Francis 0.206, Durban + Bird Island 0.159. AUC for `score_added_vessel`: classifier 0.986.
+
+Ablations (fold 0, all features 0.136): dropping spectral-shape features 0.169, temporal-template
+0.164, relative-level 0.143, coherence 0.141. Vessel-family shift (train large + medium, test small
+craft) 0.180 vs 0.170 same-family. Training 829 s on 4 CPU threads, peak RSS 2.1 GB, models 34 MB.
+
+Richards Bay and St Croix Island are not in this run yet.
 
 ## Run
 ```
