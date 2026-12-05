@@ -1,0 +1,53 @@
+"""Build labelled training mixtures: real background window + scaled synthetic passage reference.
+
+The label follows the challenge definition exactly:
+    share = sum(added energy) / sum(mixture energy), over the window's observed cells, linear units.
+Because we choose the share first and scale the reference to hit it, every label is exact.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from .common import db2lin, lin2db
+from .vessel import passage_shape
+
+
+def sample_share(rng, n, p_zero=0.25):
+    """Target prior. This is an assumption: the test distribution is not published."""
+    s = rng.uniform(0.01, 0.97, size=n)
+    s[rng.random(n) < p_zero] = 0.0
+    return s
+
+
+def make_mixes(W_bg, n_mix, seed=0, p_zero=0.25, family=None, bg_index=None):
+    """W_bg: (n_bg, 15, 25) dB backgrounds. Returns (X_db, share, bg_idx)."""
+    rng = np.random.default_rng(seed)
+    if bg_index is None:
+        bg_index = rng.integers(0, len(W_bg), size=n_mix)
+    shares = sample_share(rng, n_mix, p_zero)
+    out = np.empty((n_mix, *W_bg.shape[1:]), dtype=np.float32)
+    for i in range(n_mix):
+        bg = W_bg[bg_index[i]].astype(np.float64)
+        obs = np.isfinite(bg)
+        bl = db2lin(np.where(obs, bg, -np.inf))
+        s = shares[i]
+        if s <= 0:
+            out[i] = bg
+            continue
+        e_bg = bl[obs].sum()
+        for _ in range(20):
+            v = passage_shape(rng, family=family)
+            e_v = v[obs].sum()
+            if e_v > 0:
+                break
+        scale = s / (1.0 - s) * e_bg / e_v
+        mix = bl + scale * v
+        out[i] = np.where(obs, lin2db(mix), np.nan)
+    return out, shares, bg_index
+
+
+def true_share(bg_db, add_lin):
+    """Utility for tests: share of added energy in the mixture over observed cells."""
+    obs = np.isfinite(bg_db)
+    b = db2lin(np.where(obs, bg_db, -np.inf))
+    return add_lin[obs].sum() / (b[obs].sum() + add_lin[obs].sum())

@@ -1,0 +1,7 @@
+# Competition data stays out of the repo (challenge data-use terms)
+data/
+*.csv
+*.parquet
+*.zip
+artifacts/
+__pycache__/
