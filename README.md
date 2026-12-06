@@ -29,6 +29,33 @@ Put the Zindi files in `data/` (git-ignored): `Test.csv`, `sample_submission.csv
 `South_African_Real_Acoustics.zip` unzipped to `data/SA/`. The challenge data is for this
 competition only, so it is never committed.
 
+## Results (v3: half real ship passages, 8 of 10 stations)
+The first Zindi upload (v2) scored 0.729 public, an RMSE of about 0.271, against 0.165 on held-out
+stations. The test additions are real recorded passages, so v3 adds real ones from a public archive:
+464 ship passages from 21 NOAA SanctSound sites (`tools/`, `vnoise/realref.py`).
+
+`exp_real.py` holds out South African stations and SanctSound sites together (4 folds; early
+stopping on a slice of the training stations only) and scores held-out mixes made with unseen
+real passages and with simulated ones:
+
+| Training additions | RMSE, real passages | RMSE, simulated passages |
+|---|---|---|
+| Simulated only (v2) | 0.226 | 0.168 |
+| Half real (v3) | **0.178** | 0.191 |
+| 80% real | 0.176 | 0.213 |
+| Real only | 0.176 | 0.325 |
+
+The simulated-only model loses about 0.06 on real passages, which reproduces most of the
+public-score gap. v3 uses half real, half simulated, since the test passages come from a third
+archive (VTUAD, Strait of Georgia) and neither source matches it exactly.
+
+`train.py --ext data/ext_sanctsound --p-real 0.5` trains the final v3 model (4604 rounds, 482 s,
+peak RSS 2.1 GB, 32 MB of models). Its own leave-stations-out RMSE (0.176) reuses passages across
+folds, so the `exp_real.py` numbers above are the honest ones.
+
+To rebuild the real references: `python tools/fetch_sanctsound.py data/ext_sanctsound 4 <deployments>`
+(reads the public bucket `gs://noaa-passive-bioacoustic/sanctsound`, about 30 s per 3 h file).
+
 ## Results (v2, 8 of 10 stations, 4-fold leave-stations-out)
 Held-out RMSE of `share_added_vessel` (lower is better; score = 1 - RMSE):
 
@@ -56,11 +83,14 @@ python predict.py --test data/Test.csv --sample data/sample_submission.csv --mod
 
 ## Rules compliance
 - Test windows are only featurized one at a time and scored; nothing is fitted or calibrated on them.
-- No external data in this version; open-source tools only; seed fixed (`vnoise.common.SEED`).
+- External data (v3): NOAA SanctSound recordings and ship detections, public US-government data
+  from the NOAA/NCEI passive acoustic archive, declared here; only derived minute band power is used.
+- Open-source tools only; seed fixed (`vnoise.common.SEED`).
 - `metrics.json` records hardware, training time, peak memory and model size.
 
 ## Biggest assumptions (say these in the write-up)
-1. Passage references are parametric, not recorded. The test uses recorded passages, so spectral
+1. v2 passage references were parametric; v3 adds real SanctSound passages, but these come from
+   other recorders and seas than the test's VTUAD clips. The test uses recorded passages, so spectral
    shape and time profile may differ. The family-shift ablation estimates how much this hurts.
 2. Target prior: 25% of mixes have no addition, the rest are uniform on 0.01..0.97. The real test
    distribution is not published.

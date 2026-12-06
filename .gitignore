@@ -3,5 +3,5 @@ data/
 *.csv
 *.parquet
 *.zip
-artifacts/
+artifacts*/
 __pycache__/

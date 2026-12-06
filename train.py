@@ -26,6 +26,10 @@ from vnoise.background import load_backgrounds
 from vnoise.common import SEED
 from vnoise.features import featurize
 from vnoise.mix import make_mixes
+from vnoise.realref import RealPassageBank
+
+BANK = None  # set from --ext; real SanctSound passage references
+P_REAL = 0.0
 
 PARAMS = dict(
     objective="cross_entropy", learning_rate=0.05, num_leaves=31, min_data_in_leaf=60,
@@ -52,7 +56,9 @@ def fit_share(X, y, Xv=None, yv=None, rounds=N_ROUNDS):
 def build(bg, n_per_bg, seed, family=None):
     W = bg["W"]
     idx = np.repeat(np.arange(len(W)), n_per_bg)
-    Xdb, y, bgi = make_mixes(W, len(idx), seed=seed, family=family, bg_index=idx)
+    use_bank = BANK if family is None else None  # family-shift ablation stays synthetic
+    Xdb, y, bgi = make_mixes(W, len(idx), seed=seed, family=family, bg_index=idx,
+                             bank=use_bank, p_real=P_REAL)
     X, names = featurize(Xdb)
     return X, y, bg["site"][bgi], names
 
@@ -68,9 +74,15 @@ def main():
     ap.add_argument("--drop-groups", default="lvl",
                     help="comma-separated feature groups to leave out; absolute levels (lvl) hurt held-out stations")
     ap.add_argument("--learning-rate", type=float, default=0.05)
+    ap.add_argument("--ext", default="", help="folder of SanctSound minute-band npz files (real passage references)")
+    ap.add_argument("--p-real", type=float, default=0.0, help="share of additions drawn from real references")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     t_start = time.time()
+    global BANK, P_REAL
+    if args.ext and args.p_real > 0:
+        BANK, P_REAL = RealPassageBank(args.ext), args.p_real
+        print('real references:', len(BANK), 'passages from', len(BANK.sites()), 'sites')
 
     bg = load_backgrounds(args.acoustics, stride=15, max_per_site=args.max_per_site, seed=SEED)
     print("background windows:", len(bg["W"]), bg["coverage"])
@@ -171,6 +183,7 @@ def main():
                                 + os.path.getsize(os.path.join(args.out, "score_model.txt"))) / 1024, 1),
         "hardware": f"{platform.processor() or platform.machine()}, {os.cpu_count()} CPU threads",
         "lightgbm": lgb.__version__, "numpy": np.__version__, "seed": SEED,
+        "p_real": P_REAL, "n_real_passages": len(BANK) if BANK else 0,
     }
     json.dump(metrics, open(os.path.join(args.out, "metrics.json"), "w"), indent=2)
     print(json.dumps(metrics["rmse"], indent=2), metrics["auc_presence"], metrics["run"])
