@@ -25,11 +25,12 @@ from sklearn.model_selection import GroupKFold
 from vnoise.background import load_backgrounds
 from vnoise.common import SEED
 from vnoise.features import featurize
-from vnoise.mix import make_mixes
+from vnoise.mix import make_mixes, eventfulness
 from vnoise.realref import RealPassageBank
 
 BANK = None  # set from --ext; real SanctSound passage references
 P_REAL = 0.0
+LOUD_PZERO = None  # zero-share rate for the loudest 20% of backgrounds (v4); others get 0.2
 
 PARAMS = dict(
     objective="cross_entropy", learning_rate=0.05, num_leaves=31, min_data_in_leaf=60,
@@ -57,8 +58,14 @@ def build(bg, n_per_bg, seed, family=None):
     W = bg["W"]
     idx = np.repeat(np.arange(len(W)), n_per_bg)
     use_bank = BANK if family is None else None  # family-shift ablation stays synthetic
+    pz = 0.25
+    if LOUD_PZERO is not None:
+        # loud windows usually hold the station's own ships, which the target does not count:
+        # show the model more of them with nothing added
+        ev = eventfulness(W)
+        pz = np.where(ev[idx] >= np.quantile(ev, 0.8), LOUD_PZERO, 0.2)
     Xdb, y, bgi = make_mixes(W, len(idx), seed=seed, family=family, bg_index=idx,
-                             bank=use_bank, p_real=P_REAL)
+                             bank=use_bank, p_real=P_REAL, p_zero=pz)
     X, names = featurize(Xdb)
     return X, y, bg["site"][bgi], names
 
@@ -76,10 +83,13 @@ def main():
     ap.add_argument("--learning-rate", type=float, default=0.05)
     ap.add_argument("--ext", default="", help="folder of SanctSound minute-band npz files (real passage references)")
     ap.add_argument("--p-real", type=float, default=0.0, help="share of additions drawn from real references")
+    ap.add_argument("--loud-pzero", type=float, default=None,
+                    help="zero-share rate on the loudest 20%% of backgrounds (v4 uses 0.7)")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     t_start = time.time()
-    global BANK, P_REAL
+    global BANK, P_REAL, LOUD_PZERO
+    LOUD_PZERO = args.loud_pzero
     if args.ext and args.p_real > 0:
         BANK, P_REAL = RealPassageBank(args.ext), args.p_real
         print('real references:', len(BANK), 'passages from', len(BANK.sites()), 'sites')
@@ -183,7 +193,7 @@ def main():
                                 + os.path.getsize(os.path.join(args.out, "score_model.txt"))) / 1024, 1),
         "hardware": f"{platform.processor() or platform.machine()}, {os.cpu_count()} CPU threads",
         "lightgbm": lgb.__version__, "numpy": np.__version__, "seed": SEED,
-        "p_real": P_REAL, "n_real_passages": len(BANK) if BANK else 0,
+        "p_real": P_REAL, "loud_pzero": LOUD_PZERO, "n_real_passages": len(BANK) if BANK else 0,
     }
     json.dump(metrics, open(os.path.join(args.out, "metrics.json"), "w"), indent=2)
     print(json.dumps(metrics["rmse"], indent=2), metrics["auc_presence"], metrics["run"])
