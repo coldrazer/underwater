@@ -56,3 +56,14 @@ def true_share(bg_db, add_lin):
     obs = np.isfinite(bg_db)
     b = db2lin(np.where(obs, bg_db, -np.inf))
     return add_lin[obs].sum() / (b[obs].sum() + add_lin[obs].sum())
+
+
+def eventfulness(W_db):
+    """Loudest minute over median minute, broadband linear energy, in dB, per window.
+
+    High values usually mean a ship or other loud event already in the station's own recording,
+    which the challenge target does not count.
+    """
+    L = np.nansum(db2lin(np.nan_to_num(np.asarray(W_db, np.float64), nan=-300.0)), axis=2)
+    L = np.where(np.isfinite(np.asarray(W_db)).any(axis=2), L, np.nan)
+    return 10 * np.log10(np.nanmax(L, axis=1) / np.nanmedian(L, axis=1))

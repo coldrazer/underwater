@@ -29,7 +29,30 @@ Put the Zindi files in `data/` (git-ignored): `Test.csv`, `sample_submission.csv
 `South_African_Real_Acoustics.zip` unzipped to `data/SA/`. The challenge data is for this
 competition only, so it is never committed.
 
-## Results (v3: half real ship passages, 8 of 10 stations)
+## Results (v4: simulated passages, fewer false alarms; current best candidate)
+Public scores so far: v2 0.729, v3 0.711. v3 lost because real recorded ships look like the
+stations' own passing ships, which the target does not count, so it started flagging them. On
+quiet Durban and St Francis windows with nothing added, the loudest 10% got a predicted share of
+0.40 from a half-real model against 0.20 from the simulated one. `exp_real.py` had not caught this:
+it measured how well added ships were sized, never false alarms on quiet windows.
+
+`exp_v4.py` adds that check (held-out stations, 4 folds): mean prediction on windows with nothing
+added (`fa_clean`) and on the loudest 10% of them (`fa_loud`), next to share RMSE on simulated mixes.
+v4 keeps the simulated passages and gives the loudest 20% of background windows (by loudest minute
+over median minute) a 70% chance of having nothing added, against 20% elsewhere:
+
+| Setup | RMSE (simulated) | fa_clean | fa_loud |
+|---|---|---|---|
+| v2 | 0.168 | 0.077 | 0.074 |
+| Loud windows 50% empty | 0.170 | 0.079 | 0.053 |
+| **Loud windows 70% empty (v4)** | 0.169 | **0.069** | **0.040** |
+| 50% empty + 15% real passages | 0.175 | 0.088 | 0.073 |
+
+Even 15% real passages brings the false alarms back, so v4 uses none.
+`train.py --loud-pzero 0.7` trains it (3158 rounds, 514 s, peak RSS 2.1 GB, 22 MB of models).
+The test predictions stay close to v2 (correlation 0.93, mean share 0.271).
+
+## Results (v3: half real ship passages, scored 0.711 public, worse than v2, 8 of 10 stations)
 The first Zindi upload (v2) scored 0.729 public, an RMSE of about 0.271, against 0.165 on held-out
 stations. The test additions are real recorded passages, so v3 adds real ones from a public archive:
 464 ship passages from 21 NOAA SanctSound sites (`tools/`, `vnoise/realref.py`).
