@@ -19,8 +19,12 @@ def sample_share(rng, n, p_zero=0.25):
     return s
 
 
-def make_mixes(W_bg, n_mix, seed=0, p_zero=0.25, family=None, bg_index=None):
-    """W_bg: (n_bg, 15, 25) dB backgrounds. Returns (X_db, share, bg_idx)."""
+def make_mixes(W_bg, n_mix, seed=0, p_zero=0.25, family=None, bg_index=None, bank=None, p_real=0.0):
+    """W_bg: (n_bg, 15, 25) dB backgrounds. Returns (X_db, share, bg_idx).
+
+    bank: optional realref.RealPassageBank; each addition comes from it with probability p_real,
+    otherwise from the parametric generator.
+    """
     rng = np.random.default_rng(seed)
     if bg_index is None:
         bg_index = rng.integers(0, len(W_bg), size=n_mix)
@@ -35,8 +39,9 @@ def make_mixes(W_bg, n_mix, seed=0, p_zero=0.25, family=None, bg_index=None):
             out[i] = bg
             continue
         e_bg = bl[obs].sum()
+        use_real = bank is not None and rng.random() < p_real
         for _ in range(20):
-            v = passage_shape(rng, family=family)
+            v = bank.sample(rng) if use_real else passage_shape(rng, family=family)
             e_v = v[obs].sum()
             if e_v > 0:
                 break
