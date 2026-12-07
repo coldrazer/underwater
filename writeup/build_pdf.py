@@ -71,6 +71,14 @@ def widths(rows):
     return [x / tot for x in lens]
 
 
+def with_heading(story, block):
+    """Pull a heading that would be left at the foot of a page into the block that follows it."""
+    lead = []
+    while story and isinstance(story[-1], Paragraph) and story[-1].style.name in ("h2", "h3"):
+        lead.insert(0, story.pop())
+    return KeepTogether(lead + [block]) if lead else block
+
+
 def build(src, dst):
     lines = open(src, encoding="utf-8").read().splitlines()
     story, para, i = [], [], 0
@@ -102,7 +110,7 @@ def build(src, dst):
             path = os.path.join(HERE, m.group(2))
             w, h = ImageReader(path).getSize()
             img = Image(path, width=TEXT_W, height=TEXT_W * h / w)
-            story.append(KeepTogether([img, Spacer(1, 2), Paragraph(inline(m.group(1)), CAP)]))
+            story.append(with_heading(story, KeepTogether([img, Spacer(1, 2), Paragraph(inline(m.group(1)), CAP)])))
         elif ln.startswith("- "):
             flush()
             items = []
@@ -124,7 +132,7 @@ def build(src, dst):
                 if not set("".join(r)) <= set("-: "):
                     rows.append(r)
                 i += 1
-            story.append(table(rows, cap))
+            story.append(with_heading(story, table(rows, cap)))
             continue
         else:
             para.append(ln.strip())
