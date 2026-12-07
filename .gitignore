@@ -5,3 +5,7 @@ data/
 *.zip
 artifacts*/
 __pycache__/
+# write-up outputs (derived from competition data)
+writeup/out/
+writeup/paper.md
+writeup/*.pdf
