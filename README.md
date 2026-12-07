@@ -97,6 +97,15 @@ craft) 0.180 vs 0.170 same-family. Training 829 s on 4 CPU threads, peak RSS 2.1
 
 Richards Bay and St Croix Island are not in this run yet.
 
+## Write-up
+`writeup/` builds the 4-6 page PDF for Zindi from the training data alone (no test windows):
+```
+python writeup/analysis.py --acoustics data/SA/acoustics   # reruns the v2 held-out check, keeps predictions (~6 min)
+python writeup/figures.py --acoustics data/SA/acoustics    # figures + writeup/out/stats.json
+python writeup/fill.py && python writeup/build_pdf.py      # paper.tmpl.md -> paper.md -> writeup.pdf
+```
+The rerun reproduces the submitted model's held-out RMSE (0.16502). Map land outline: Natural Earth (public domain).
+
 ## Run
 ```
 pip install -r requirements.txt
