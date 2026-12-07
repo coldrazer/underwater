@@ -241,11 +241,12 @@ def main():
     d = dict(np.load(os.path.join(OUT, "cv_v2.npz")))
     bg = load_backgrounds(args.acoustics, stride=15, max_per_site=4000, seed=SEED)
     assert len(bg["W"]) == len(d["bg_site"])
-    preds = {"oof": d["oof"], "floor": d["floor"], "const": d["const"]}
+    preds = {"oof": d["oof"], "oof_es": d["oof_es"], "floor": d["floor"], "const": d["const"]}
     overall, n_cl = boot_ci(d, preds)
     site_of_mix = d["bg_site"][d["bgi"]]
     names = sorted(np.unique(site_of_mix), key=lambda s: int(s.split()[0]))
-    per_site = {s: boot_ci(d, preds, n=400, mask=site_of_mix == s)[0] for s in names}
+    site_preds = {k: preds[k] for k in ("oof", "floor", "const")}
+    per_site = {s: boot_ci(d, site_preds, n=400, mask=site_of_mix == s)[0] for s in names}
     fig_example(d, bg)
     fig_heldout(d, per_site)
     ev = fig_events(d)
@@ -255,6 +256,10 @@ def main():
              "per_site": per_site, "n_mix_per_site": {s: int((site_of_mix == s).sum()) for s in names},
              "auc_presence_model": float(roc_auc_score(d["y"] > 0, d["oof"])),
              "auc_presence_floor": float(roc_auc_score(d["y"] > 0, d["floor"])),
+             "auc_presence_classifier": float(roc_auc_score(d["y"] > 0, d["cls"])),
+             "n_bg": int(len(d["bg_site"])),
+             "windows_per_site": {s: int((d["bg_site"] == s).sum()) for s in names},
+             "cv_summary": json.load(open(os.path.join(OUT, "cv_summary.json"))),
              "zero_share_mean_pred_model": float(d["oof"][d["y"] == 0].mean()),
              "events": ev, "map": mp}
     json.dump(stats, open(os.path.join(OUT, "stats.json"), "w"), indent=1, default=float)
