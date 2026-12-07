@@ -18,12 +18,12 @@ For a window with a vessel passage added to an unknown real background, can the 
 
 We used the released South African acoustics (one-minute band levels) for eight of ten stations (Table 1). Richards Bay and St Croix Island could not be transferred to our working environment (file-size limits) and are not in any model. Each station's minutes were cut into non-overlapping 15-minute windows (at most 4,000 per station, drawn with a fixed seed). Levels are used as exported; we did not verify calibration across stations or that export clocks are UTC. AIS was not used. No test window was used for training, tuning, calibration or model choice; the test file was read only to featurize each window on its own and predict.
 
-Table 1. Stations. Coordinates are the working site-level values supplied with the data. Windows: 15-minute background windows used (each yields three training mixtures). RMSE: held-out, model / floor baseline.
-{TABLE_STATIONS}
-
 ### 2.2 Labelled mixtures
 
 For each background window we drew a target share *s* (zero with probability 0.25, otherwise uniform on 0.01 to 0.97), generated a vessel-passage reference *v* and added *s*/(1 − *s*) · *E*bg/*E*v · *v* in linear energy, so that the label equals the challenge definition exactly (error below 10^-7). The passage generator draws one of three source families (a Wales–Heitmeyer large-ship spectrum, an outboard-like high-frequency bump, or a blend) with random tilt and tonal bumps, propagates it along a straight track past the hydrophone (spreading 15 to 20 log r, Thorp absorption, a shallow-water low-frequency cut-off), adds a weak reference floor of its own, and averages ten sub-minute samples into each minute (Fig. 1). The closest approach may fall outside the window; 30% of references cover only part of it (the test clips are shorter than some windows), 8% contain a second passage, and family weights follow the class mix of the VTUAD archive that the test additions come from. This gives {N_MIX} mixtures.
+
+Table 1. Stations. Coordinates are the working site-level values supplied with the data. Windows: 15-minute background windows used (each yields three training mixtures). RMSE: held-out, model / floor baseline.
+{TABLE_STATIONS}
 
 ![Figure 1. One held-out training mixture at its actual scale. The added passage (centre) is the difference between mixture and background in linear energy. Colour is band level as exported (uncalibrated). The passage lifts most minutes, including the quiet ones the floor baseline treats as background.](out/fig1_example.png)
 
