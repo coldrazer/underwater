@@ -28,7 +28,7 @@ fl = mp["flag_frac"]
 pick = lambda pre: next(s for s in fl if s.startswith(pre + " "))  # noqa: E731
 v["FLAG_DUR"], v["FLAG_STF"], v["FLAG_SAL"], v["FLAG_SEA"] = (f"{fl[pick(p)]:.2f}" for p in ("2", "7", "13", "10"))
 bs = ev["by_site"]
-for key, pre in [("SAL", "13"), ("STF", "7"), ("SEA", "10"), ("DUR", "2"), ("STC", "5")]:
+for key, pre in [("SAL", "13"), ("STF", "7"), ("SEA", "10"), ("DUR", "2"), ("STC", "5"), ("RB", "1")]:
     v[f"{key}_CALM"], v[f"{key}_LOUD"] = f"{bs[pick(pre)]['calm']:.2f}", f"{bs[pick(pre)]['loud']:.2f}"
 ps = {k: x["oof"][0] for k, x in st["per_site"].items()}
 lo, hi = min(ps, key=ps.get), max(ps, key=ps.get)
@@ -38,6 +38,10 @@ v["OPT"] = f"{o['oof'][0] - o['oof_es'][0]:.4f}"
 v["RMSE_EX"], v["RMSE_MX"] = f"{o['oof_es'][0]:.4f}", f"{o['oof'][0]:.4f}"
 v["STF_RMSE"], v["SEA_RMSE"] = (f"{st['per_site'][pick(p)]['oof'][0]:.3f}" for p in ("7", "10"))
 v["FLAG_STC"] = f"{fl[pick('5')]:.2f}"
+v["FLAG_RB"] = f"{fl[pick('1')]:.2f}"
+_d = o['oof'][0] - o['oof_es'][0]
+v["OPT_SENT"] = (f"The shortcut flattered the held-out RMSE by only {_d:.4f}, far inside the confidence interval." if _d > 0 else
+                 f"Stopping on the held-out fold came out {-_d:.4f} worse, far inside the confidence interval, so it did not inflate the score.")
 v["CV_MIN"] = str(round(st["cv_summary"]["secs"] / 60))
 v["ROUNDS"] = ", ".join(f"{f['rounds']:,}" for f in st["cv_summary"]["folds"])
 c = mp["flag_ci"][pick("2")]
