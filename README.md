@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="Underwater Vessel Noise banner" width="100%">
+  <img src="docs/images/banner.jpg" alt="Underwater Vessel Noise banner" width="100%">
 </p>
 
 <p align="center">
@@ -204,4 +204,5 @@ docs/              write-up PDF, README figures and the scripts that draw them
 
 ## Licence
 
-Code released under the [MIT Licence](LICENSE).
+Code released under the [MIT Licence](LICENSE). The banner background was generated with Figma's AI
+image tool; `docs/make_banner.py` adds the title text.

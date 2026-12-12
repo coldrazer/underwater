@@ -1,69 +1,56 @@
-"""Draw the README banner (docs/images/banner.png) with matplotlib.
+"""Build the README banner (docs/images/banner.jpg).
 
-Procedural art only: no competition data and no image model.
+The background, docs/images/banner_bg.jpg, was generated with Figma's AI image
+tool (gpt-image-2.5-flare). This script adds the title text on top of it.
 Usage: python docs/make_banner.py
 """
 import os
-import numpy as np
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from matplotlib.colors import LinearSegmentedColormap
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-W, H = 1600, 400
-rng = np.random.default_rng(7)
+IMG = os.path.join(HERE, "images")
 
-fig = plt.figure(figsize=(W / 100, H / 100), dpi=100)
-ax = fig.add_axes([0, 0, 1, 1])
-ax.set_xlim(0, W); ax.set_ylim(0, H); ax.axis("off")
 
-# sea: surface light fading to deep navy
-sea = LinearSegmentedColormap.from_list("sea", ["#020814", "#04162e", "#0a3358", "#14608a"])
-y = np.linspace(0, 1, 400)[:, None] ** 1.6
-ax.imshow(np.repeat(y, 10, axis=1), cmap=sea, extent=[0, W, 0, H], aspect="auto", origin="lower", zorder=0)
+def font(names, size):
+    for n in names:
+        for d in ("/usr/share/fonts/opentype/inter", "/usr/share/fonts/truetype/dejavu",
+                  "/Library/Fonts", "C:/Windows/Fonts"):
+            p = os.path.join(d, n)
+            if os.path.exists(p):
+                return ImageFont.truetype(p, size)
+    return ImageFont.load_default()
 
-# light shafts from the surface
-for x0 in rng.uniform(0, W, 9):
-    w = rng.uniform(30, 90)
-    ax.fill([x0, x0 + w, x0 + w * 3 - 120, x0 - 160], [H, H, 0, 0], color="#9fd8ff",
-            alpha=rng.uniform(0.02, 0.05), lw=0, zorder=1)
 
-# hull silhouette at the surface, right side
-hx, hy = 1180, H - 6
-hull = np.array([[hx - 210, hy], [hx + 210, hy], [hx + 170, hy - 34], [hx - 190, hy - 34]])
-ax.fill(hull[:, 0], hull[:, 1], color="#01040b", zorder=4)
-ax.fill([hx + 120, hx + 150, hx + 150, hx + 120], [hy - 34, hy - 34, hy - 50, hy - 50], color="#01040b", zorder=4)
-prop = (hx - 175, hy - 40)
+bg = Image.open(os.path.join(IMG, "banner_bg.jpg")).convert("RGBA")
+W, H = bg.size
 
-# sound spreading from the propeller
-for r in np.arange(40, 1300, 46):
-    t = np.linspace(np.pi * 1.02, np.pi * 1.98, 300)
-    a = max(0.0, 0.30 * (1 - r / 1300))
-    ax.plot(prop[0] + r * np.cos(t), prop[1] + 0.62 * r * np.sin(t), color="#5ee7ff", lw=1.3, alpha=a, zorder=2)
+# soft dark wash on the left so the text reads cleanly
+wash = Image.new("RGBA", bg.size, (0, 0, 0, 0))
+d = ImageDraw.Draw(wash)
+for x in range(W):
+    a = int(150 * max(0.0, 1 - x / (W * 0.55)) ** 1.5)
+    d.line([(x, 0), (x, H)], fill=(2, 8, 20, a))
+img = Image.alpha_composite(bg, wash)
 
-# a band-energy strip along the bottom (25 bands, synthetic), with a passage bump
-nb, nt = 25, 160
-t = np.linspace(-3, 3, nt)
-grid = rng.normal(0, 0.35, (nb, nt)) + np.linspace(1.2, 0, nb)[:, None]
-grid += 2.2 * np.exp(-t ** 2 / 0.9)[None, :] * np.exp(-np.arange(nb) / 14)[:, None]
-strip = LinearSegmentedColormap.from_list("strip", ["#020814", "#0b3b66", "#1aa3c7", "#7ff3ff", "#f6ffb0"])
-ax.imshow(grid, cmap=strip, extent=[0, W, 0, 70], aspect="auto", origin="lower", alpha=0.85, zorder=3)
-ax.fill_between([0, W], 70, 78, color="#020814", alpha=0.6, zorder=3)
+title = font(["InterDisplay-Bold.otf", "Inter-Bold.otf", "DejaVuSans-Bold.ttf", "arialbd.ttf"], 88)
+sub = font(["Inter-Medium.otf", "DejaVuSans.ttf", "arial.ttf"], 34)
+small = font(["Inter-Regular.otf", "DejaVuSans.ttf", "arial.ttf"], 26)
 
-# particles
-n = 260
-ax.scatter(rng.uniform(0, W, n), rng.uniform(80, H - 40, n), s=rng.uniform(0.5, 4, n),
-           color="#cdefff", alpha=0.35, lw=0, zorder=2)
+lines = [
+    ("Underwater Vessel Noise", title, (255, 255, 255, 255), 150),
+    ("How much of the sound in the sea is ships?", sub, (190, 234, 255, 255), 265),
+    ("Synthetic mixes + LightGBM  ·  10 South African stations  ·  25 bands", small,
+     (127, 196, 230, 255), 322),
+]
+shadow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+sd = ImageDraw.Draw(shadow)
+for text, f, _, y in lines:
+    sd.text((92, y + 3), text, font=f, fill=(0, 0, 0, 200))
+img = Image.alpha_composite(img, shadow.filter(ImageFilter.GaussianBlur(6)))
+draw = ImageDraw.Draw(img)
+for text, f, col, y in lines:
+    draw.text((90, y), text, font=f, fill=col)
 
-# title
-ax.text(70, 250, "Underwater Vessel Noise", color="white", fontsize=48, fontweight="bold",
-        family="DejaVu Sans", zorder=6)
-ax.text(72, 196, "How much of the sound in the sea is ships?  Synthetic mixes + LightGBM",
-        color="#bfeaff", fontsize=19, family="DejaVu Sans", zorder=6)
-ax.text(72, 150, "Ten South African stations  ·  25 one-third-octave bands  ·  1 − RMSE",
-        color="#7fc4e6", fontsize=15, family="DejaVu Sans", zorder=6)
-
-out = os.path.join(HERE, "images", "banner.png")
-fig.savefig(out, dpi=100)
+out = os.path.join(IMG, "banner.jpg")
+img.convert("RGB").save(out, quality=92, optimize=True)
 print(out)
